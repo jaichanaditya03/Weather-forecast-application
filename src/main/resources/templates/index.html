@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Forecast App</title>
+    <link rel="stylesheet" th:href="@{/weather-backgrounds.css}">
+    <style>
+        :root {
+            --container-bg: #ffffff;
+            --text-primary: #333333;
+            --text-secondary: #666666;
+            --text-tertiary: #555555;
+            --detail-bg: #f5f5f5;
+            --border-color: #e0e0e0;
+            --input-border: #e0e0e0;
+            --input-focus: #667eea;
+            --shadow-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        body.dark-mode {
+            --container-bg: #0f3460;
+            --text-primary: #e4e4e4;
+            --text-secondary: #b8b8b8;
+            --text-tertiary: #9a9a9a;
+            --detail-bg: #1a2332;
+            --border-color: #2d3e50;
+            --input-border: #2d3e50;
+            --input-focus: #667eea;
+            --shadow-color: rgba(0, 0, 0, 0.5);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            transition: background 0.5s ease;
+            overflow-y: auto;
+        }
+        
+        .container {
+            background: var(--container-bg);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px var(--shadow-color);
+            max-width: 500px;
+            width: 100%;
+            margin: 0 auto;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        h1 {
+            color: var(--text-primary);
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .voice-button {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 1.2em;
+            z-index: 10;
+        }
+        
+        .voice-button:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .voice-button:active {
+            transform: translateY(-50%) scale(0.95);
+        }
+        
+        .voice-button.listening {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        .voice-button.success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+            }
+            50% {
+                box-shadow: 0 0 0 10px rgba(220, 53, 69, 0);
+            }
+        }
+        
+        .voice-status {
+            font-size: 0.85em;
+            margin-top: 5px;
+            min-height: 20px;
+            text-align: center;
+        }
+        
+        .voice-status.listening {
+            color: #dc3545;
+            font-weight: 600;
+        }
+        
+        .voice-status.success {
+            color: #28a745;
+        }
+        
+        .voice-status.error {
+            color: #dc3545;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-tertiary);
+            font-weight: 500;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+            background: var(--container-bg);
+            color: var(--text-primary);
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--input-focus);
+        }
+        
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .icon {
+            text-align: center;
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+        
+        .autocomplete-container {
+            position: relative;
+        }
+        
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #d4d4d4;
+            border-bottom: none;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 200px;
+            overflow-y: auto;
+            background: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .autocomplete-items div {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #d4d4d4;
+        }
+        
+        .autocomplete-items div:hover {
+            background-color: #e9e9e9;
+        }
+        
+        .autocomplete-active {
+            background-color: #667eea !important;
+            color: white;
+        }
+        
+        .history-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .history-title {
+            font-size: 1.1em;
+            color: var(--text-tertiary);
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: var(--detail-bg);
+            border-radius: 5px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .history-item:hover {
+            background: var(--border-color);
+        }
+        
+        .history-city {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        .history-temp {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .view-all-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9em;
+        }
+        
+        .view-all-link:hover {
+            text-decoration: underline;
+        }
+        
+        .favorites-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .favorites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .favorite-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .favorite-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .favorite-city-name {
+            font-weight: 600;
+            font-size: 1em;
+            margin-bottom: 5px;
+        }
+        
+        .favorite-temp {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+        
+        .favorite-description {
+            font-size: 0.75em;
+            opacity: 0.9;
+            margin-top: 3px;
+        }
+        
+        .remove-favorite {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            border: none;
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1;
+            padding: 0;
+        }
+        
+        .remove-favorite:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        .no-favorites {
+            color: #888;
+            font-style: italic;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .compare-button {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        
+        .compare-button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .location-button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .location-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+        
+        .location-button:active {
+            transform: translateY(0);
+        }
+        
+        .location-button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .location-status {
+            margin-top: 10px;
+            font-size: 0.9em;
+            min-height: 20px;
+        }
+        
+        .location-status.loading {
+            color: #667eea;
+        }
+        
+        .location-status.error {
+            color: #dc3545;
+        }
+        
+        .location-status.success {
+            color: #28a745;
+        }
+        
+        /* Dark Mode Toggle Button */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #0d1b2a;
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            padding: 8px 14px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            width: auto;
+            height: auto;
+            min-width: fit-content;
+            white-space: nowrap;
+        }
+        
+        body.dark-mode .theme-toggle {
+            background: #f8f9fa;
+            color: #333;
+        }
+        
+        .theme-toggle:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .theme-toggle:active {
+            transform: translateY(0);
+        }
+        
+        .toggle-icon {
+            font-size: 1.1em;
+            transition: transform 0.3s ease;
+        }
+        
+        .theme-toggle:hover .toggle-icon {
+            transform: rotate(20deg);
+        }
+        
+        .toggle-text {
+            font-size: 14px;
+        }
+        
+        @media (max-width: 600px) {
+            .theme-toggle {
+                padding: 8px 12px;
+                top: 10px;
+                right: 10px;
+            }
+            
+            .toggle-text {
+                display: none;
+            }
+        }
+        
+        /* Music Player Controls */
+        .music-player {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--container-bg);
+            padding: 15px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px var(--shadow-color);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            border: 2px solid var(--border-color);
+        }
+        
+        .music-player.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(20px);
+        }
+        
+        .music-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        
+        .music-icon {
+            font-size: 1.5em;
+            animation: musicPulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes musicPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .music-title {
+            font-size: 0.9em;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .music-description {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+        }
+        
+        .music-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .music-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 1em;
+        }
+        
+        .music-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .music-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .volume-slider {
+            width: 80px;
+            height: 5px;
+            border-radius: 5px;
+            background: var(--border-color);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+        }
+        
+        .volume-slider::-moz-range-thumb {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: none;
+        }
+        
+        @media (max-width: 600px) {
+            .music-player {
+                bottom: 10px;
+                right: 10px;
+                left: 10px;
+                padding: 12px 15px;
+            }
+            
+            .music-description {
+                display: none;
+            }
+            
+            .volume-control {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Dark Mode Toggle Button -->
+    <button class="theme-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-text">Dark Mode</span>
+    </button>
+    
+    <!-- Music Player Controls -->
+    <div class="music-player hidden" id="musicPlayer">
+        <div class="music-icon">🎵</div>
+        <div class="music-info">
+            <div class="music-title" id="musicTitle">Mood Music</div>
+            <div class="music-description" id="musicDescription">Weather ambience</div>
+        </div>
+        <div class="music-controls">
+            <button class="music-btn" id="playPauseBtn" title="Play/Pause">
+                ▶️
+            </button>
+            <button class="music-btn" id="muteBtn" title="Mute/Unmute">
+                🔊
+            </button>
+        </div>
+        <div class="volume-control">
+            <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="50">
+        </div>
+    </div>
+    
+    <!-- Hidden Audio Element -->
+    <audio id="weatherAudio" loop preload="auto"></audio>
+    
+    <div class="container">
+        <div class="icon">🌤️</div>
+        <h1>Weather Forecast</h1>
+        <p class="subtitle">Enter a city name to get current weather information</p>
+        
+        <form action="/weather" method="post">
+            <div class="form-group autocomplete-container">
+                <label for="city">City Name:</label>
+                <div class="input-wrapper">
+                    <input type="text" id="city" name="city" placeholder="e.g., London, New York, Tokyo" required autocomplete="off" style="padding-right: 55px;">
+                    <button type="button" id="voiceSearchBtn" class="voice-button" title="Voice Search">
+                        🎤
+                    </button>
+                </div>
+                <div id="voiceStatus" class="voice-status"></div>
+                <div id="autocomplete-list" class="autocomplete-items"></div>
+            </div>
+            <button type="submit">Get Weather</button>
+        </form>
+        
+        <!-- Location Auto-Detect Button -->
+        <div style="text-align: center; margin-top: 15px;">
+            <button type="button" id="detectLocationBtn" class="location-button">
+                📍 Detect My Location
+            </button>
+            <div id="locationStatus" class="location-status"></div>
+        </div>
+        
+        <!-- Favorite Cities Section -->
+        <div class="favorites-section">
+            <div class="history-title">⭐ Favorite Cities</div>
+            <div th:if="${favoriteWeather != null and !favoriteWeather.isEmpty()}">
+                <div class="favorites-grid">
+                    <div th:each="weather : ${favoriteWeather}" class="favorite-card" 
+                         th:data-city="${weather.city}" onclick="fillCityFromHistory(this)">
+                        <form th:action="@{/favorites/remove}" method="post" style="display: inline;" 
+                              onsubmit="event.stopPropagation();">
+                            <input type="hidden" name="city" th:value="${weather.city}">
+                            <button type="submit" class="remove-favorite" title="Remove from favorites">×</button>
+                        </form>
+                        <div class="favorite-city-name" th:text="${weather.city}">City</div>
+                        <div class="favorite-temp" th:text="${#numbers.formatDecimal(weather.temperature, 1, 1)} + '°C'">25°C</div>
+                        <div class="favorite-description" th:text="${weather.description}">Clear sky</div>
+                    </div>
+                </div>
+                <a href="/compare" class="compare-button">Compare All →</a>
+            </div>
+            <div th:if="${favoriteWeather == null or favoriteWeather.isEmpty()}" class="no-favorites">
+                No favorite cities yet. Search for a city and add it to favorites!
+            </div>
+        </div>
+        
+        <!-- Recent Search History -->
+        <div class="history-section" th:if="${recentSearches != null and !recentSearches.isEmpty()}">
+            <div class="history-title">📋 Recent Searches</div>
+            <div th:each="weather : ${recentSearches}" class="history-item" 
+                 th:data-city="${weather.city}" onclick="fillCityFromHistory(this)">
+                <span class="history-city" th:text="${weather.city}">City</span>
+                <span class="history-temp" th:text="${#numbers.formatDecimal(weather.temperature, 1, 1)} + '°C'">25°C</span>
+            </div>
+            <a href="/history" class="view-all-link">View Full History →</a>
+        </div>
+    </div>
+    
+    <script>
+        // Dark Mode Functionality
+        (function() {
+            const darkModeToggle = document.getElementById('darkModeToggle');
+            const body = document.body;
+            const toggleIcon = darkModeToggle.querySelector('.toggle-icon');
+            const toggleText = darkModeToggle.querySelector('.toggle-text');
+            
+            // Check for saved dark mode preference
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            
+            // Apply saved preference on page load
+            if (isDarkMode) {
+                body.classList.add('dark-mode');
+                toggleIcon.textContent = '☀️';
+                if (toggleText) toggleText.textContent = 'Light Mode';
+            }
+            
+            // Toggle dark mode
+            darkModeToggle.addEventListener('click', function() {
+                body.classList.toggle('dark-mode');
+                const isDark = body.classList.contains('dark-mode');
+                
+                // Save preference to localStorage
+                localStorage.setItem('darkMode', isDark);
+                
+                // Update button
+                if (isDark) {
+                    toggleIcon.textContent = '☀️';
+                    if (toggleText) toggleText.textContent = 'Light Mode';
+                } else {
+                    toggleIcon.textContent = '🌙';
+                    if (toggleText) toggleText.textContent = 'Dark Mode';
+                }
+            });
+        })();
+        
+        // Function to fill city input from history item
+        function fillCityFromHistory(element) {
+            const city = element.getAttribute('data-city');
+            document.getElementById('city').value = city;
+        }
+        
+        // Autocomplete functionality
+        const cityInput = document.getElementById('city');
+        const autocompleteList = document.getElementById('autocomplete-list');
+        let currentFocus = -1;
+        let debounceTimer;
+        
+        cityInput.addEventListener('input', function() {
+            const query = this.value;
+            clearTimeout(debounceTimer);
+            
+            if (query.length < 2) {
+                autocompleteList.innerHTML = '';
+                return;
+            }
+            
+            // Debounce the API call
+            debounceTimer = setTimeout(() => {
+                fetch('/api/cities?query=' + encodeURIComponent(query))
+                    .then(response => response.json())
+                    .then(cities => {
+                        autocompleteList.innerHTML = '';
+                        
+                        if (cities.length === 0) {
+                            return;
+                        }
+                        
+                        cities.forEach(city => {
+                            const div = document.createElement('div');
+                            div.innerHTML = city;
+                            div.addEventListener('click', function() {
+                                cityInput.value = city;
+                                autocompleteList.innerHTML = '';
+                            });
+                            autocompleteList.appendChild(div);
+                        });
+                    })
+                    .catch(error => console.error('Autocomplete error:', error));
+            }, 300);
+        });
+        
+        // Keyboard navigation for autocomplete
+        cityInput.addEventListener('keydown', function(e) {
+            const items = autocompleteList.getElementsByTagName('div');
+            
+            if (e.keyCode === 40) { // Down arrow
+                currentFocus++;
+                addActive(items);
+                e.preventDefault();
+            } else if (e.keyCode === 38) { // Up arrow
+                currentFocus--;
+                addActive(items);
+                e.preventDefault();
+            } else if (e.keyCode === 13) { // Enter
+                if (currentFocus > -1 && items[currentFocus]) {
+                    items[currentFocus].click();
+                    e.preventDefault();
+                }
+            }
+        });
+        
+        function addActive(items) {
+            if (!items || items.length === 0) return;
+            removeActive(items);
+            if (currentFocus >= items.length) currentFocus = 0;
+            if (currentFocus < 0) currentFocus = items.length - 1;
+            items[currentFocus].classList.add('autocomplete-active');
+        }
+        
+        function removeActive(items) {
+            for (let i = 0; i < items.length; i++) {
+                items[i].classList.remove('autocomplete-active');
+            }
+        }
+        
+        // Close autocomplete when clicking outside
+        document.addEventListener('click', function(e) {
+            if (e.target !== cityInput) {
+                autocompleteList.innerHTML = '';
+            }
+        });
+        
+        // Set dynamic background based on most recent weather search
+        (function() {
+            var recentWeather = /*[[${recentSearches != null and !recentSearches.isEmpty() ? recentSearches[0].description : ''}]]*/ '';
+            
+            if (recentWeather) {
+                var condition = recentWeather.toLowerCase();
+                var bodyClass = '';
+                
+                // Map weather descriptions to animated background classes
+                if (condition.includes('clear') || condition.includes('sunny')) {
+                    bodyClass = 'weather-bg-clear';
+                } else if (condition.includes('cloud')) {
+                    bodyClass = 'weather-bg-clouds';
+                } else if (condition.includes('rain') && !condition.includes('drizzle')) {
+                    bodyClass = 'weather-bg-rain';
+                } else if (condition.includes('drizzle')) {
+                    bodyClass = 'weather-bg-drizzle';
+                } else if (condition.includes('thunder') || condition.includes('storm')) {
+                    bodyClass = 'weather-bg-thunderstorm';
+                } else if (condition.includes('snow') || condition.includes('sleet')) {
+                    bodyClass = 'weather-bg-snow';
+                } else if (condition.includes('mist')) {
+                    bodyClass = 'weather-bg-mist';
+                } else if (condition.includes('fog')) {
+                    bodyClass = 'weather-bg-fog';
+                } else if (condition.includes('haze')) {
+                    bodyClass = 'weather-bg-haze';
+                } else if (condition.includes('smoke')) {
+                    bodyClass = 'weather-bg-smoke';
+                } else if (condition.includes('dust') || condition.includes('sand')) {
+                    bodyClass = 'weather-bg-dust';
+                } else if (condition.includes('tornado')) {
+                    bodyClass = 'weather-bg-tornado';
+                }
+                
+                if (bodyClass) {
+                    document.body.className = bodyClass;
+                }
+            }
+        })();
+        
+        // Geolocation Auto-Detect Functionality
+        const detectLocationBtn = document.getElementById('detectLocationBtn');
+        const locationStatus = document.getElementById('locationStatus');
+        
+        detectLocationBtn.addEventListener('click', function() {
+            // Check if geolocation is supported by the browser
+            if (!navigator.geolocation) {
+                locationStatus.textContent = '❌ Geolocation is not supported by your browser';
+                locationStatus.className = 'location-status error';
+                return;
+            }
+            
+            // Show loading status
+            locationStatus.textContent = '🔍 Detecting your location...';
+            locationStatus.className = 'location-status loading';
+            detectLocationBtn.disabled = true;
+            
+            // Request user's location
+            navigator.geolocation.getCurrentPosition(
+                // Success callback
+                function(position) {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+                    
+                    locationStatus.textContent = '✓ Location detected! Fetching weather...';
+                    locationStatus.className = 'location-status success';
+                    
+                    // Redirect to weather endpoint with coordinates
+                    window.location.href = '/weather/location?lat=' + latitude + '&lon=' + longitude;
+                },
+                // Error callback
+                function(error) {
+                    detectLocationBtn.disabled = false;
+                    
+                    let errorMessage = '';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage = '❌ Location access denied. Please enable location permissions.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage = '❌ Location information is unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage = '❌ Location request timed out.';
+                            break;
+                        default:
+                            errorMessage = '❌ An unknown error occurred.';
+                            break;
+                    }
+                    
+                    locationStatus.textContent = errorMessage;
+                    locationStatus.className = 'location-status error';
+                },
+                // Options
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        });
+        
+        // Voice Search Functionality using Web Speech API
+        (function() {
+            const voiceSearchBtn = document.getElementById('voiceSearchBtn');
+            const cityInput = document.getElementById('city');
+            const voiceStatus = document.getElementById('voiceStatus');
+            
+            // Check if Web Speech API is supported
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                // Hide voice button if not supported
+                voiceSearchBtn.style.display = 'none';
+                console.warn('Web Speech API is not supported in this browser');
+                return;
+            }
+            
+            // Create speech recognition instance
+            const recognition = new SpeechRecognition();
+            
+            // Configure speech recognition
+            recognition.lang = 'en-US'; // Set language to English
+            recognition.continuous = false; // Stop after one result
+            recognition.interimResults = false; // Only final results
+            recognition.maxAlternatives = 1; // Return best match only
+            
+            let isListening = false;
+            
+            // Voice search button click handler
+            voiceSearchBtn.addEventListener('click', function() {
+                if (isListening) {
+                    // Stop listening
+                    recognition.stop();
+                    return;
+                }
+                
+                // Start listening
+                try {
+                    recognition.start();
+                    isListening = true;
+                    
+                    // Update UI
+                    voiceSearchBtn.classList.add('listening');
+                    voiceStatus.textContent = '🎙️ Listening... Speak the city name';
+                    voiceStatus.className = 'voice-status listening';
+                    
+                    // Clear previous input
+                    cityInput.value = '';
+                    
+                } catch (error) {
+                    console.error('Speech recognition error:', error);
+                    voiceStatus.textContent = '❌ Error starting voice recognition';
+                    voiceStatus.className = 'voice-status error';
+                }
+            });
+            
+            // Handle successful speech recognition
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                const confidence = event.results[0][0].confidence;
+                
+                // Fill the input field with recognized speech
+                cityInput.value = transcript.trim();
+                
+                // Update UI with success feedback
+                voiceSearchBtn.classList.remove('listening');
+                voiceSearchBtn.classList.add('success');
+                voiceStatus.textContent = '✓ Heard: "' + transcript + '" (Confidence: ' + Math.round(confidence * 100) + '%)';
+                voiceStatus.className = 'voice-status success';
+                
+                // Reset button style after 2 seconds
+                setTimeout(function() {
+                    voiceSearchBtn.classList.remove('success');
+                    voiceStatus.textContent = '';
+                }, 3000);
+                
+                // Focus on the input field
+                cityInput.focus();
+                
+                console.log('Voice input recognized:', transcript, 'Confidence:', confidence);
+            };
+            
+            // Handle speech recognition end
+            recognition.onend = function() {
+                isListening = false;
+                voiceSearchBtn.classList.remove('listening');
+            };
+            
+            // Handle speech recognition errors
+            recognition.onerror = function(event) {
+                isListening = false;
+                voiceSearchBtn.classList.remove('listening');
+                
+                let errorMessage = '';
+                
+                switch(event.error) {
+                    case 'no-speech':
+                        errorMessage = '❌ No speech detected. Please try again.';
+                        break;
+                    case 'audio-capture':
+                        errorMessage = '❌ Microphone not found or not working.';
+                        break;
+                    case 'not-allowed':
+                        errorMessage = '❌ Microphone access denied. Please enable microphone permissions.';
+                        break;
+                    case 'network':
+                        errorMessage = '❌ Network error. Please check your internet connection.';
+                        break;
+                    case 'aborted':
+                        errorMessage = 'Voice search cancelled.';
+                        break;
+                    default:
+                        errorMessage = '❌ Voice recognition error: ' + event.error;
+                        break;
+                }
+                
+                voiceStatus.textContent = errorMessage;
+                voiceStatus.className = 'voice-status error';
+                
+                // Clear error message after 4 seconds
+                setTimeout(function() {
+                    voiceStatus.textContent = '';
+                }, 4000);
+                
+                console.error('Speech recognition error:', event.error);
+            };
+            
+            // Handle no match found
+            recognition.onnomatch = function() {
+                voiceStatus.textContent = '❌ Could not understand. Please try again.';
+                voiceStatus.className = 'voice-status error';
+                
+                setTimeout(function() {
+                    voiceStatus.textContent = '';
+                }, 3000);
+            };
+            
+            // Optional: Add keyboard shortcut (Ctrl+Shift+V) to trigger voice search
+            document.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.shiftKey && e.key === 'V') {
+                    e.preventDefault();
+                    voiceSearchBtn.click();
+                }
+            });
+            
+            console.log('Voice search initialized successfully');
+        })();
+        
+        // Weather-based Mood Music Player 🎶
+        (function() {
+            const audioElement = document.getElementById('weatherAudio');
+            const musicPlayer = document.getElementById('musicPlayer');
+            const musicTitle = document.getElementById('musicTitle');
+            const musicDescription = document.getElementById('musicDescription');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const muteBtn = document.getElementById('muteBtn');
+            const volumeSlider = document.getElementById('volumeSlider');
+            
+            // Music mapping for different weather conditions
+            const weatherMusicMap = {
+                'clear': {
+                    file: 'sunny.mp3',
+                    title: '☀️ Sunny Day',
+                    description: 'Uplifting & Cheerful',
+                    emoji: '🎵'
+                },
+                'sunny': {
+                    file: 'sunny.mp3',
+                    title: '☀️ Sunny Day',
+                    description: 'Uplifting & Cheerful',
+                    emoji: '🎵'
+                },
+                'clouds': {
+                    file: 'cloudy.mp3',
+                    title: '☁️ Cloudy Sky',
+                    description: 'Calm & Peaceful',
+                    emoji: '🎶'
+                },
+                'rain': {
+                    file: 'rain.mp3',
+                    title: '🌧️ Rainy Day',
+                    description: 'Soothing Rain Sounds',
+                    emoji: '💧'
+                },
+                'drizzle': {
+                    file: 'rain.mp3',
+                    title: '🌦️ Light Rain',
+                    description: 'Gentle Rain Sounds',
+                    emoji: '💧'
+                },
+                'thunderstorm': {
+                    file: 'thunderstorm.mp3',
+                    title: '⛈️ Thunderstorm',
+                    description: 'Thunder & Rain',
+                    emoji: '⚡'
+                },
+                'snow': {
+                    file: 'snow.mp3',
+                    title: '❄️ Snowy Day',
+                    description: 'Peaceful Winter',
+                    emoji: '🎵'
+                },
+                'mist': {
+                    file: 'mist.mp3',
+                    title: '🌫️ Misty',
+                    description: 'Ambient & Mysterious',
+                    emoji: '🎶'
+                },
+                'fog': {
+                    file: 'fog.mp3',
+                    title: '🌫️ Foggy',
+                    description: 'Ambient & Mysterious',
+                    emoji: '🎶'
+                },
+                'windy': {
+                    file: 'windy.mp3',
+                    title: '💨 Windy',
+                    description: 'Wind Ambience',
+                    emoji: '🎵'
+                },
+                'default': {
+                    file: 'ambient.mp3',
+                    title: '🎵 Ambient',
+                    description: 'Relaxing Atmosphere',
+                    emoji: '🎶'
+                }
+            };
+            
+            let isPlaying = false;
+            let currentWeather = null;
+            
+            // Initialize volume
+            audioElement.volume = volumeSlider.value / 100;
+            
+            // Load saved volume preference
+            const savedVolume = localStorage.getItem('musicVolume');
+            if (savedVolume) {
+                volumeSlider.value = savedVolume;
+                audioElement.volume = savedVolume / 100;
+            }
+            
+            // Load saved mute state
+            const isMuted = localStorage.getItem('musicMuted') === 'true';
+            if (isMuted) {
+                audioElement.muted = true;
+                muteBtn.textContent = '🔇';
+            }
+            
+            // Don't auto-play music on homepage - only play on weather results page
+            // Music player will remain hidden until user searches for weather
+            
+            /**
+             * Play music based on weather condition
+             * @param {string} weatherDescription - The weather description from API
+             */
+            function playWeatherMusic(weatherDescription) {
+                if (!weatherDescription) return;
+                
+                currentWeather = weatherDescription.toLowerCase();
+                
+                // Find matching weather condition
+                let musicData = weatherMusicMap['default'];
+                
+                for (let key in weatherMusicMap) {
+                    if (currentWeather.includes(key)) {
+                        musicData = weatherMusicMap[key];
+                        break;
+                    }
+                }
+                
+                // Update UI
+                musicTitle.textContent = musicData.title;
+                musicDescription.textContent = musicData.description;
+                document.querySelector('.music-icon').textContent = musicData.emoji;
+                
+                // Set audio source
+                const musicPath = '/music/' + musicData.file;
+                
+                // Only change source if it's different
+                if (audioElement.src !== window.location.origin + musicPath) {
+                    audioElement.src = musicPath;
+                }
+                
+                // Show music player
+                musicPlayer.classList.remove('hidden');
+                
+                // Try to play (may be blocked by browser autoplay policy)
+                playAudio();
+                
+                console.log('Playing weather music:', musicData.title);
+            }
+            
+            /**
+             * Play audio with error handling
+             */
+            function playAudio() {
+                const playPromise = audioElement.play();
+                
+                if (playPromise !== undefined) {
+                    playPromise
+                        .then(() => {
+                            isPlaying = true;
+                            playPauseBtn.textContent = '⏸️';
+                            console.log('Music playing successfully');
+                        })
+                        .catch(error => {
+                            // Autoplay was prevented
+                            console.log('Autoplay prevented:', error.message);
+                            isPlaying = false;
+                            playPauseBtn.textContent = '▶️';
+                            
+                            // Show message to user (optional)
+                            musicDescription.textContent = 'Click to play';
+                        });
+                }
+            }
+            
+            /**
+             * Pause audio
+             */
+            function pauseAudio() {
+                audioElement.pause();
+                isPlaying = false;
+                playPauseBtn.textContent = '▶️';
+            }
+            
+            // Play/Pause button handler
+            playPauseBtn.addEventListener('click', function() {
+                if (isPlaying) {
+                    pauseAudio();
+                } else {
+                    playAudio();
+                }
+            });
+            
+            // Mute/Unmute button handler
+            muteBtn.addEventListener('click', function() {
+                audioElement.muted = !audioElement.muted;
+                
+                if (audioElement.muted) {
+                    muteBtn.textContent = '🔇';
+                    localStorage.setItem('musicMuted', 'true');
+                } else {
+                    muteBtn.textContent = '🔊';
+                    localStorage.setItem('musicMuted', 'false');
+                }
+            });
+            
+            // Volume slider handler
+            volumeSlider.addEventListener('input', function() {
+                const volume = this.value / 100;
+                audioElement.volume = volume;
+                
+                // Update mute button if volume is 0
+                if (volume === 0) {
+                    muteBtn.textContent = '🔇';
+                } else if (!audioElement.muted) {
+                    muteBtn.textContent = '🔊';
+                }
+                
+                // Save volume preference
+                localStorage.setItem('musicVolume', this.value);
+            });
+            
+            // Handle audio errors
+            audioElement.addEventListener('error', function(e) {
+                console.error('Audio error:', e);
+                
+                // Show helpful message about adding music files
+                musicTitle.textContent = '🎵 Music Not Available';
+                musicDescription.textContent = 'Add MP3 files to /static/music/ folder';
+                
+                // Keep player visible so user can see the message
+                isPlaying = false;
+                playPauseBtn.textContent = '▶️';
+                playPauseBtn.disabled = true;
+                playPauseBtn.style.opacity = '0.5';
+                playPauseBtn.style.cursor = 'not-allowed';
+                
+                console.warn('Music files not found. Please add MP3 files to src/main/resources/static/music/');
+                console.warn('See MUSIC_SETUP_INSTRUCTIONS.md for details.');
+            });
+            
+            // Handle audio loaded successfully
+            audioElement.addEventListener('loadeddata', function() {
+                console.log('Audio loaded successfully');
+            });
+            
+            // Expose function globally for weather result page to use
+            window.playWeatherMusic = playWeatherMusic;
+            
+            console.log('Weather-based mood music player initialized');
+        })();
+    </script>
+</body>
+</html>

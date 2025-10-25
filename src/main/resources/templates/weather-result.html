@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Results</title>
+    <link rel="stylesheet" th:href="@{/weather-backgrounds.css}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-gradient-start: #667eea;
+            --bg-gradient-end: #764ba2;
+            --container-bg: #ffffff;
+            --text-primary: #333333;
+            --text-secondary: #666666;
+            --text-tertiary: #888888;
+            --text-light: #999999;
+            --detail-bg: #f5f5f5;
+            --chart-bg: #f9f9f9;
+            --border-color: #e0e0e0;
+            --success-bg: #d4edda;
+            --success-text: #155724;
+            --success-border: #c3e6cb;
+            --error-bg: #f8d7da;
+            --error-text: #721c24;
+            --error-border: #f5c6cb;
+            --shadow-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        body.dark-mode {
+            --bg-gradient-start: #1a1a2e;
+            --bg-gradient-end: #16213e;
+            --container-bg: #0f3460;
+            --text-primary: #e4e4e4;
+            --text-secondary: #b8b8b8;
+            --text-tertiary: #9a9a9a;
+            --text-light: #787878;
+            --detail-bg: #1a2332;
+            --chart-bg: #1a2332;
+            --border-color: #2d3e50;
+            --success-bg: #1e4620;
+            --success-text: #90ee90;
+            --success-border: #2d5f2f;
+            --error-bg: #4a1e1e;
+            --error-text: #ff6b6b;
+            --error-border: #5f2626;
+            --shadow-color: rgba(0, 0, 0, 0.5);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            position: relative;
+            overflow-y: auto;
+            transition: background 0.3s ease;
+        }
+        
+        .container {
+            background: var(--container-bg);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px var(--shadow-color);
+            max-width: 700px;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+            margin: 0 auto;
+            margin-bottom: 40px;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .weather-card {
+            text-align: center;
+        }
+        
+        .city-name {
+            font-size: 2em;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+        
+        .weather-icon {
+            width: 100px;
+            height: 100px;
+            margin: 20px auto;
+        }
+        
+        .temperature {
+            font-size: 3em;
+            color: #667eea;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        
+        .description {
+            font-size: 1.3em;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            text-transform: capitalize;
+        }
+        
+        .details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 30px 0;
+            padding: 20px;
+            background: var(--detail-bg);
+            border-radius: 10px;
+            transition: background 0.3s ease;
+        }
+        
+        .detail-item {
+            text-align: center;
+        }
+        
+        .detail-label {
+            font-size: 0.9em;
+            color: var(--text-tertiary);
+            margin-bottom: 5px;
+        }
+        
+        .detail-value {
+            font-size: 1.2em;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .success-message {
+            background: var(--success-bg);
+            color: var(--success-text);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid var(--success-border);
+        }
+        
+        .error-message {
+            background: var(--error-bg);
+            color: var(--error-text);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid var(--error-border);
+        }
+        
+        .error-details {
+            font-size: 0.9em;
+            margin-top: 10px;
+            color: var(--text-secondary);
+        }
+        
+        .back-button {
+            display: inline-block;
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 20px;
+        }
+        
+        .back-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .saved-indicator {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            margin-top: 10px;
+        }
+        
+        .favorite-button {
+            display: inline-block;
+            width: 100%;
+            padding: 14px;
+            background: #ffc107;
+            color: #333;
+            text-decoration: none;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        
+        .favorite-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 193, 7, 0.4);
+        }
+        
+        .favorite-button.added {
+            background: #28a745;
+            color: white;
+        }
+        
+        .aqi-section {
+            margin-top: 30px;
+            padding: 25px;
+            background: var(--detail-bg);
+            border-radius: 15px;
+            border: 2px solid var(--border-color);
+        }
+        
+        .aqi-title {
+            font-size: 1.3em;
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .aqi-content {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .aqi-level-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        
+        .aqi-level-badge {
+            font-size: 1.1em;
+            font-weight: bold;
+            padding: 10px 20px;
+            border-radius: 25px;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            min-width: 120px;
+            text-align: center;
+        }
+        
+        .aqi-index {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--text-primary);
+        }
+        
+        .aqi-bar-container {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .aqi-bar {
+            height: 100%;
+            border-radius: 15px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        
+        .aqi-description {
+            font-size: 0.95em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.5;
+            padding: 10px;
+            background: var(--container-bg);
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+        
+        .aqi-pollutants {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .aqi-pollutant {
+            background: var(--container-bg);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+        
+        .pollutant-label {
+            font-size: 0.75em;
+            color: var(--text-tertiary);
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .pollutant-value {
+            font-size: 1em;
+            font-weight: bold;
+            color: var(--text-primary);
+        }
+        
+        .pollutant-unit {
+            font-size: 0.7em;
+            color: var(--text-light);
+        }
+        
+        .forecast-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .forecast-title {
+            font-size: 1.3em;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .forecast-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .forecast-day {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 10px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        
+        .forecast-day:hover {
+            transform: translateY(-3px);
+        }
+        
+        .forecast-date {
+            font-size: 0.75em;
+            margin-bottom: 8px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        
+        .forecast-icon {
+            width: 40px;
+            height: 40px;
+            margin: 5px auto;
+        }
+        
+        .forecast-temp {
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .forecast-temp-range {
+            font-size: 0.7em;
+            opacity: 0.85;
+            margin-top: 3px;
+        }
+        
+        .forecast-desc {
+            font-size: 0.65em;
+            opacity: 0.8;
+            margin-top: 5px;
+            text-transform: capitalize;
+        }
+        
+        .chart-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .chart-title {
+            font-size: 1.3em;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+            padding: 15px;
+            background: var(--chart-bg);
+            border-radius: 10px;
+            transition: background 0.3s ease;
+        }
+        
+        .weather-summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 25px;
+            border-radius: 12px;
+            margin: 20px 0;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            animation: fadeIn 0.6s ease-in;
+        }
+        
+        body.dark-mode .weather-summary {
+            background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        
+        /* Weather Advice Section */
+        .weather-advice-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid var(--border-color);
+        }
+        
+        .advice-title {
+            font-size: 1.3em;
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .advice-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .advice-card {
+            background: var(--detail-bg);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+            transition: all 0.3s ease;
+        }
+        
+        body.dark-mode .advice-card {
+            background: var(--detail-bg);
+            border-left-color: #74c0fc;
+        }
+        
+        .advice-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px var(--shadow-color);
+        }
+        
+        .advice-card-title {
+            font-size: 1.1em;
+            color: var(--text-primary);
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .advice-card-content {
+            color: var(--text-secondary);
+            font-size: 0.95em;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        
+        .summary-text {
+            font-size: 1.1em;
+            line-height: 1.6;
+            text-align: center;
+            margin: 0;
+            font-weight: 500;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .weather-alerts {
+            margin-bottom: 20px;
+        }
+        
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Rain Animation Keyframes - Smooth falling effect */
+        @keyframes rainFall {
+            0% {
+                transform: translateY(-50px);
+                opacity: 0.8;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh);
+                opacity: 0;
+            }
+        }
+        
+        /* Lightning Flash Keyframes */
+        @keyframes lightningFlash {
+            0% {
+                background: transparent;
+                opacity: 0;
+            }
+            5% {
+                background: rgba(255, 255, 255, 0.4);
+                opacity: 1;
+            }
+            10% {
+                background: transparent;
+                opacity: 0;
+            }
+            11% {
+                background: rgba(255, 255, 255, 0.25);
+                opacity: 0.8;
+            }
+            15% {
+                background: transparent;
+                opacity: 0;
+            }
+            100% {
+                background: transparent;
+                opacity: 0;
+            }
+        }
+        
+        /* Lightning Overlay Container */
+        .lightning-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background: transparent;
+        }
+        
+        /* Lightning animation when thunderstorm is active */
+        .lightning-overlay.active {
+            animation: lightningFlash 6s infinite;
+        }
+        
+        /* Hide lightning overlay by default */
+        .lightning-overlay.hidden {
+            display: none;
+        }
+        
+        /* Rain Overlay Container - appears between background and content */
+        .rain-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+            background: transparent;
+        }
+        
+        /* Individual Raindrop - realistic falling drops */
+        .raindrop {
+            position: absolute;
+            width: 2px;
+            height: 15px;
+            background: linear-gradient(to bottom, rgba(200, 220, 255, 0.9), rgba(150, 180, 255, 0.4));
+            box-shadow: 
+                0 0 2px rgba(100, 150, 255, 0.8),
+                inset 0 1px 1px rgba(255, 255, 255, 0.6);
+            left: 0;
+            top: -20px;
+            opacity: 0.85;
+            border-radius: 50% 50% 60% 40%;
+        }
+        
+        /* Raindrop animation variations - varied speeds and delays for natural effect */
+        .raindrop:nth-child(1) { left: 2%; animation: rainFall 0.6s linear infinite; animation-delay: 0s; }
+        .raindrop:nth-child(2) { left: 5%; animation: rainFall 0.7s linear infinite; animation-delay: 0.08s; }
+        .raindrop:nth-child(3) { left: 8%; animation: rainFall 0.65s linear infinite; animation-delay: 0.16s; }
+        .raindrop:nth-child(4) { left: 12%; animation: rainFall 0.75s linear infinite; animation-delay: 0.04s; }
+        .raindrop:nth-child(5) { left: 15%; animation: rainFall 0.68s linear infinite; animation-delay: 0.12s; }
+        .raindrop:nth-child(6) { left: 18%; animation: rainFall 0.62s linear infinite; animation-delay: 0.20s; }
+        .raindrop:nth-child(7) { left: 22%; animation: rainFall 0.72s linear infinite; animation-delay: 0.08s; }
+        .raindrop:nth-child(8) { left: 25%; animation: rainFall 0.66s linear infinite; animation-delay: 0.17s; }
+        .raindrop:nth-child(9) { left: 28%; animation: rainFall 0.69s linear infinite; animation-delay: 0.03s; }
+        .raindrop:nth-child(10) { left: 32%; animation: rainFall 0.74s linear infinite; animation-delay: 0.11s; }
+        .raindrop:nth-child(11) { left: 35%; animation: rainFall 0.67s linear infinite; animation-delay: 0.19s; }
+        .raindrop:nth-child(12) { left: 38%; animation: rainFall 0.61s linear infinite; animation-delay: 0.07s; }
+        .raindrop:nth-child(13) { left: 42%; animation: rainFall 0.71s linear infinite; animation-delay: 0.15s; }
+        .raindrop:nth-child(14) { left: 45%; animation: rainFall 0.64s linear infinite; animation-delay: 0.02s; }
+        .raindrop:nth-child(15) { left: 48%; animation: rainFall 0.73s linear infinite; animation-delay: 0.10s; }
+        .raindrop:nth-child(16) { left: 52%; animation: rainFall 0.75s linear infinite; animation-delay: 0.18s; }
+        .raindrop:nth-child(17) { left: 55%; animation: rainFall 0.68s linear infinite; animation-delay: 0.06s; }
+        .raindrop:nth-child(18) { left: 58%; animation: rainFall 0.63s linear infinite; animation-delay: 0.14s; }
+        .raindrop:nth-child(19) { left: 62%; animation: rainFall 0.70s linear infinite; animation-delay: 0.01s; }
+        .raindrop:nth-child(20) { left: 65%; animation: rainFall 0.72s linear infinite; animation-delay: 0.09s; }
+        .raindrop:nth-child(21) { left: 68%; animation: rainFall 0.65s linear infinite; animation-delay: 0.17s; }
+        .raindrop:nth-child(22) { left: 72%; animation: rainFall 0.74s linear infinite; animation-delay: 0.05s; }
+        .raindrop:nth-child(23) { left: 75%; animation: rainFall 0.69s linear infinite; animation-delay: 0.13s; }
+        .raindrop:nth-child(24) { left: 78%; animation: rainFall 0.62s linear infinite; animation-delay: 0.21s; }
+        .raindrop:nth-child(25) { left: 82%; animation: rainFall 0.71s linear infinite; animation-delay: 0.08s; }
+        .raindrop:nth-child(26) { left: 85%; animation: rainFall 0.67s linear infinite; animation-delay: 0.16s; }
+        .raindrop:nth-child(27) { left: 88%; animation: rainFall 0.73s linear infinite; animation-delay: 0.04s; }
+        .raindrop:nth-child(28) { left: 92%; animation: rainFall 0.70s linear infinite; animation-delay: 0.12s; }
+        .raindrop:nth-child(29) { left: 95%; animation: rainFall 0.64s linear infinite; animation-delay: 0.20s; }
+        .raindrop:nth-child(30) { left: 98%; animation: rainFall 0.76s linear infinite; animation-delay: 0.09s; }
+        .raindrop:nth-child(31) { left: 3%; animation: rainFall 0.68s linear infinite; animation-delay: 0.11s; }
+        .raindrop:nth-child(32) { left: 7%; animation: rainFall 0.72s linear infinite; animation-delay: 0.19s; }
+        .raindrop:nth-child(33) { left: 10%; animation: rainFall 0.66s linear infinite; animation-delay: 0.06s; }
+        .raindrop:nth-child(34) { left: 14%; animation: rainFall 0.70s linear infinite; animation-delay: 0.14s; }
+        .raindrop:nth-child(35) { left: 17%; animation: rainFall 0.75s linear infinite; animation-delay: 0.02s; }
+        .raindrop:nth-child(36) { left: 20%; animation: rainFall 0.64s linear infinite; animation-delay: 0.18s; }
+        .raindrop:nth-child(37) { left: 24%; animation: rainFall 0.71s linear infinite; animation-delay: 0.07s; }
+        .raindrop:nth-child(38) { left: 27%; animation: rainFall 0.67s linear infinite; animation-delay: 0.15s; }
+        .raindrop:nth-child(39) { left: 30%; animation: rainFall 0.73s linear infinite; animation-delay: 0.22s; }
+        .raindrop:nth-child(40) { left: 34%; animation: rainFall 0.69s linear infinite; animation-delay: 0.08s; }
+        .raindrop:nth-child(41) { left: 37%; animation: rainFall 0.63s linear infinite; animation-delay: 0.16s; }
+        .raindrop:nth-child(42) { left: 40%; animation: rainFall 0.74s linear infinite; animation-delay: 0.04s; }
+        .raindrop:nth-child(43) { left: 44%; animation: rainFall 0.70s linear infinite; animation-delay: 0.12s; }
+        .raindrop:nth-child(44) { left: 47%; animation: rainFall 0.65s linear infinite; animation-delay: 0.20s; }
+        .raindrop:nth-child(45) { left: 50%; animation: rainFall 0.72s linear infinite; animation-delay: 0.09s; }
+        .raindrop:nth-child(46) { left: 54%; animation: rainFall 0.68s linear infinite; animation-delay: 0.17s; }
+        .raindrop:nth-child(47) { left: 57%; animation: rainFall 0.76s linear infinite; animation-delay: 0.03s; }
+        .raindrop:nth-child(48) { left: 60%; animation: rainFall 0.71s linear infinite; animation-delay: 0.13s; }
+        .raindrop:nth-child(49) { left: 64%; animation: rainFall 0.67s linear infinite; animation-delay: 0.21s; }
+        .raindrop:nth-child(50) { left: 100%; animation: rainFall 0.73s linear infinite; animation-delay: 0.10s; }
+        
+        /* Hide rain overlay by default */
+        .rain-overlay.hidden {
+            display: none;
+        }
+        
+        .alert-icon {
+            font-size: 1.5em;
+            flex-shrink: 0;
+        }
+        
+        .alert-content {
+            flex: 1;
+        }
+        
+        .alert-title {
+            font-weight: 700;
+            margin-bottom: 3px;
+            font-size: 1.05em;
+        }
+        
+        .alert-message {
+            font-size: 0.9em;
+            opacity: 0.95;
+        }
+        
+        /* Alert severity levels */
+        .alert-extreme-heat {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            color: white;
+            border-left: 5px solid #c92a2a;
+        }
+        
+        .alert-heat {
+            background: linear-gradient(135deg, #ffa94d 0%, #ff922b 100%);
+            color: #333;
+            border-left: 5px solid #e67700;
+        }
+        
+        .alert-cold {
+            background: linear-gradient(135deg, #74c0fc 0%, #4dabf7 100%);
+            color: #1864ab;
+            border-left: 5px solid #1864ab;
+        }
+        
+        .alert-extreme-cold {
+            background: linear-gradient(135deg, #339af0 0%, #1c7ed6 100%);
+            color: white;
+            border-left: 5px solid #1864ab;
+        }
+        
+        .alert-rain {
+            background: linear-gradient(135deg, #a5d8ff 0%, #74c0fc 100%);
+            color: #1864ab;
+            border-left: 5px solid #4dabf7;
+        }
+        
+        .alert-heavy-rain {
+            background: linear-gradient(135deg, #4dabf7 0%, #339af0 100%);
+            color: white;
+            border-left: 5px solid #1971c2;
+        }
+        
+        .alert-storm {
+            background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+            color: white;
+            border-left: 5px solid #212529;
+        }
+        
+        .alert-snow {
+            background: linear-gradient(135deg, #e7f5ff 0%, #d0ebff 100%);
+            color: #1864ab;
+            border-left: 5px solid #74c0fc;
+        }
+        
+        .alert-fog {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            color: #495057;
+            border-left: 5px solid #adb5bd;
+        }
+        
+        .alert-high-humidity {
+            background: linear-gradient(135deg, #d0bfff 0%, #b197fc 100%);
+            color: #5f3dc4;
+            border-left: 5px solid #7950f2;
+        }
+        
+        .alert-info {
+            background: linear-gradient(135deg, #d3f9d8 0%, #b2f2bb 100%);
+            color: #2b8a3e;
+            border-left: 5px solid #51cf66;
+        }
+        
+        /* Dark Mode Toggle Button */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #0d1b2a;
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            padding: 8px 14px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            width: auto;
+            height: auto;
+            min-width: fit-content;
+            white-space: nowrap;
+        }
+        
+        body.dark-mode .theme-toggle {
+            background: #f8f9fa;
+            color: #333;
+        }
+        
+        .theme-toggle:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .theme-toggle:active {
+            transform: translateY(0);
+        }
+        
+        .toggle-icon {
+            font-size: 1.1em;
+            transition: transform 0.3s ease;
+        }
+        
+        .theme-toggle:hover .toggle-icon {
+            transform: rotate(20deg);
+        }
+        
+        .toggle-text {
+            font-size: 14px;
+        }
+        
+        @media (max-width: 600px) {
+            .theme-toggle {
+                padding: 8px 12px;
+                top: 10px;
+                right: 10px;
+            }
+            
+            .toggle-text {
+                display: none;
+            }
+        }
+        
+        /* Music Player Controls */
+        .music-player {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--container-bg);
+            padding: 15px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px var(--shadow-color);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            border: 2px solid var(--border-color);
+        }
+        
+        .music-player.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(20px);
+        }
+        
+        .music-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        
+        .music-icon {
+            font-size: 1.5em;
+            animation: musicPulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes musicPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .music-title {
+            font-size: 0.9em;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .music-description {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+        }
+        
+        .music-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .music-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 1em;
+        }
+        
+        .music-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .music-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .volume-slider {
+            width: 80px;
+            height: 5px;
+            border-radius: 5px;
+            background: var(--border-color);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+        }
+        
+        .volume-slider::-moz-range-thumb {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: none;
+        }
+        
+        @media (max-width: 600px) {
+            .music-player {
+                bottom: 10px;
+                right: 10px;
+                left: 10px;
+                padding: 12px 15px;
+            }
+            
+            .music-description {
+                display: none;
+            }
+            
+            .volume-control {
+                display: none;
+            }
+        }
+        
+        /* Chatbot Styles */
+        .chatbot-container {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .chatbot-toggle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chatbot-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        .chatbot-toggle.active {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+        
+        .chatbot-window {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            width: 380px;
+            max-width: calc(100vw - 40px);
+            height: 500px;
+            background: var(--container-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px var(--shadow-color);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            border: 2px solid var(--border-color);
+        }
+        
+        .chatbot-window.open {
+            display: flex;
+            animation: slideUp 0.3s ease;
+        }
+        
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .chatbot-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .chatbot-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+        
+        .chatbot-close {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background 0.3s;
+        }
+        
+        .chatbot-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .chatbot-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--detail-bg);
+        }
+        
+        .chatbot-message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .chatbot-message.bot {
+            align-self: flex-start;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .chatbot-message.user {
+            align-self: flex-end;
+            background: var(--container-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-bottom-right-radius: 5px;
+        }
+        
+        .chatbot-message.typing {
+            background: var(--container-bg);
+            color: var(--text-secondary);
+            padding: 15px;
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+        
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            animation: typingDot 1.4s infinite;
+        }
+        
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        @keyframes typingDot {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+        
+        .chatbot-input-area {
+            padding: 15px;
+            background: var(--container-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+        }
+        
+        .chatbot-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid var(--border-color);
+            border-radius: 25px;
+            font-size: 14px;
+            outline: none;
+            background: var(--detail-bg);
+            color: var(--text-primary);
+            transition: border-color 0.3s;
+        }
+        
+        .chatbot-input:focus {
+            border-color: #667eea;
+        }
+        
+        .chatbot-send {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chatbot-send:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .chatbot-send:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .chatbot-suggestions {
+            padding: 10px 20px;
+            background: var(--container-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .suggestion-chip {
+            padding: 6px 12px;
+            background: var(--detail-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-primary);
+        }
+        
+        .suggestion-chip:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+            transform: translateY(-2px);
+        }
+        
+        @media (max-width: 600px) {
+            .chatbot-container {
+                left: 10px;
+                right: 10px;
+            }
+            
+            .chatbot-window {
+                width: calc(100vw - 20px);
+                left: 0;
+                right: 0;
+                height: 450px;
+            }
+            
+            .chatbot-toggle {
+                width: 50px;
+                height: 50px;
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Rain Overlay (shown dynamically when it's raining) -->
+    <div class="rain-overlay hidden" id="rainOverlay">
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+        <div class="raindrop"></div>
+    </div>
+    
+    <!-- Lightning Flash Overlay (shown dynamically during thunderstorms) -->
+    <div class="lightning-overlay hidden" id="lightningOverlay"></div>
+    
+    <!-- Dark Mode Toggle Button -->
+    <button class="theme-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+        <span class="toggle-icon">🌙</span>
+        <span class="toggle-text">Dark Mode</span>
+    </button>
+    
+    <!-- Music Player Controls -->
+    <div class="music-player hidden" id="musicPlayer">
+        <div class="music-icon">🎵</div>
+        <div class="music-info">
+            <div class="music-title" id="musicTitle">Mood Music</div>
+            <div class="music-description" id="musicDescription">Weather ambience</div>
+        </div>
+        <div class="music-controls">
+            <button class="music-btn" id="playPauseBtn" title="Play/Pause">
+                ▶️
+            </button>
+            <button class="music-btn" id="muteBtn" title="Mute/Unmute">
+                🔊
+            </button>
+        </div>
+        <div class="volume-control">
+            <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="50">
+        </div>
+    </div>
+    
+    <!-- Hidden Audio Element -->
+    <audio id="weatherAudio" loop preload="auto"></audio>
+    
+    <!-- Chatbot Container -->
+    <div class="chatbot-container">
+        <button class="chatbot-toggle" id="chatbotToggle" title="Weather Assistant">
+            🤖
+        </button>
+        <div class="chatbot-window" id="chatbotWindow">
+            <div class="chatbot-header">
+                <div class="chatbot-title">
+                    <span>🤖</span>
+                    <span>Weather Assistant</span>
+                </div>
+                <button class="chatbot-close" id="chatbotClose">×</button>
+            </div>
+            <div class="chatbot-messages" id="chatbotMessages">
+                <div class="chatbot-message bot">
+                    Hi! 👋 I'm your weather assistant. Ask me anything about the weather!
+                    <br><br>
+                    Try asking:
+                    <br>• "Is it good to go for a walk?"
+                    <br>• "Should I take an umbrella?"
+                    <br>• "What should I wear today?"
+                </div>
+            </div>
+            <div class="chatbot-suggestions">
+                <div class="suggestion-chip" onclick="askSuggestion('Is it good to go for a walk?')">🚶 Walk today?</div>
+                <div class="suggestion-chip" onclick="askSuggestion('Should I take an umbrella?')">☂️ Need umbrella?</div>
+                <div class="suggestion-chip" onclick="askSuggestion('What should I wear?')">👕 What to wear?</div>
+                <div class="suggestion-chip" onclick="askSuggestion('Is it hot today?')">🌡️ How hot?</div>
+            </div>
+            <div class="chatbot-input-area">
+                <input type="text" class="chatbot-input" id="chatbotInput" placeholder="Ask me about the weather..." />
+                <button class="chatbot-send" id="chatbotSend">➤</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="weather-card">
+            <!-- Success Message -->
+            <div th:if="${success}" class="success-message">
+                <strong>✓ Success!</strong>
+                <p th:text="${message}">Weather data fetched and saved successfully!</p>
+            </div>
+            
+            <!-- Error Message -->
+            <div th:if="${success == false}" class="error-message">
+                <strong>✗ Error</strong>
+                <p th:text="${error}">Failed to fetch weather data</p>
+                <div class="error-details" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+            </div>
+            
+            <!-- Weather Data Display -->
+            <div th:if="${weather}">
+                <h1 class="city-name" th:text="${weather.city}">City Name</h1>
+                
+                <img class="weather-icon" 
+                     th:src="'https://openweathermap.org/img/wn/' + ${weather.icon} + '@2x.png'"
+                     th:alt="${weather.description}"
+                     src="https://openweathermap.org/img/wn/01d@2x.png" alt="Weather icon">
+                
+                <!-- Natural Language Weather Summary -->
+                <div th:if="${weatherSummary}" class="weather-summary">
+                    <p class="summary-text" th:text="${weatherSummary}">
+                        Good morning! It's pleasantly warm in London at 22.5°C. The sky is clear with bright sunshine. Perfect weather for outdoor sports or activities!
+                    </p>
+                </div>
+                
+                <!-- Weather Alerts Section -->
+                <div class="weather-alerts" id="weatherAlerts"></div>
+                
+                <div class="temperature">
+                    <span th:text="${#numbers.formatDecimal(weather.temperature, 1, 1)}">25.0</span>°C
+                </div>
+                
+                <div class="description" th:text="${weather.description}">Clear sky</div>
+                
+                <div class="details">
+                    <div class="detail-item">
+                        <div class="detail-label">💧 Humidity</div>
+                        <div class="detail-value">
+                            <span th:text="${#numbers.formatDecimal(weather.humidity, 1, 0)}">60</span>%
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">🌡️ Feels Like</div>
+                        <div class="detail-value">
+                            <span th:text="${#numbers.formatDecimal(weather.temperature, 1, 1)}">25.0</span>°C
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">🌅 Sunrise</div>
+                        <div class="detail-value" th:text="${weather.sunrise}">06:30</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">🌇 Sunset</div>
+                        <div class="detail-value" th:text="${weather.sunset}">18:45</div>
+                    </div>
+                </div>
+                
+                <div class="detail-label" style="font-size: 0.8em; color: #999; margin-top: 10px;">
+                    Database ID: <span th:text="${weather.id}">123456</span>
+                </div>
+                
+                <!-- Air Quality Index (AQI) Section -->
+                <div th:if="${airQuality}" class="aqi-section">
+                    <h2 class="aqi-title">
+                        <span>🌬️</span>
+                        <span>Air Quality Index</span>
+                    </h2>
+                    
+                    <div class="aqi-content">
+                        <div class="aqi-level-container">
+                            <div class="aqi-level-badge" 
+                                 th:style="'background-color: ' + ${airQuality.colorHex}"
+                                 th:text="${airQuality.level}">Good</div>
+                            <div class="aqi-index">
+                                AQI: <span th:text="${airQuality.aqi}">1</span>
+                            </div>
+                        </div>
+                        
+                        <div class="aqi-bar-container">
+                            <div class="aqi-bar" 
+                                 th:style="'width: ' + ${airQuality.percentage} + '%; background-color: ' + ${airQuality.colorHex}"
+                                 th:text="${airQuality.level}">Good</div>
+                        </div>
+                        
+                        <div class="aqi-description" 
+                             th:style="'border-color: ' + ${airQuality.colorHex}"
+                             th:text="${airQuality.description}">
+                            Air quality is satisfactory, and air pollution poses little or no risk.
+                        </div>
+                        
+                        <!-- Pollutant Details -->
+                        <div class="aqi-pollutants">
+                            <div class="aqi-pollutant">
+                                <div class="pollutant-label">PM2.5</div>
+                                <div class="pollutant-value">
+                                    <span th:text="${#numbers.formatDecimal(airQuality.pm2_5, 1, 1)}">12.5</span>
+                                    <span class="pollutant-unit">μg/m³</span>
+                                </div>
+                            </div>
+                            <div class="aqi-pollutant">
+                                <div class="pollutant-label">PM10</div>
+                                <div class="pollutant-value">
+                                    <span th:text="${#numbers.formatDecimal(airQuality.pm10, 1, 1)}">25.3</span>
+                                    <span class="pollutant-unit">μg/m³</span>
+                                </div>
+                            </div>
+                            <div class="aqi-pollutant">
+                                <div class="pollutant-label">NO₂</div>
+                                <div class="pollutant-value">
+                                    <span th:text="${#numbers.formatDecimal(airQuality.no2, 1, 1)}">15.7</span>
+                                    <span class="pollutant-unit">μg/m³</span>
+                                </div>
+                            </div>
+                            <div class="aqi-pollutant">
+                                <div class="pollutant-label">O₃</div>
+                                <div class="pollutant-value">
+                                    <span th:text="${#numbers.formatDecimal(airQuality.o3, 1, 1)}">45.2</span>
+                                    <span class="pollutant-unit">μg/m³</span>
+                                </div>
+                            </div>
+                            <div class="aqi-pollutant">
+                                <div class="pollutant-label">CO</div>
+                                <div class="pollutant-value">
+                                    <span th:text="${#numbers.formatDecimal(airQuality.co, 1, 0)}">230</span>
+                                    <span class="pollutant-unit">μg/m³</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Personalized Clothing & Activity Suggestions Section -->
+                <div th:if="${weatherAdvice}" class="weather-advice-section">
+                    <h2 class="advice-title">👕 Personalized Recommendations</h2>
+                    
+                    <div class="advice-grid">
+                        <!-- Clothing Recommendations Card -->
+                        <div class="advice-card">
+                            <div class="advice-card-title">
+                                <span>👕</span>
+                                <span>What to Wear</span>
+                            </div>
+                            <div class="advice-card-content" th:text="${weatherAdvice.clothingRecommendations}">
+                                Wear light, breathable clothing...
+                            </div>
+                        </div>
+                        
+                        <!-- Activity Recommendations Card -->
+                        <div class="advice-card">
+                            <div class="advice-card-title">
+                                <span>🎯</span>
+                                <span>Suggested Activities</span>
+                            </div>
+                            <div class="advice-card-content" th:text="${weatherAdvice.activityRecommendations}">
+                                Perfect weather for outdoor activities...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 5-Day Forecast Section -->
+                <div th:if="${forecast != null and !forecast.isEmpty()}" class="forecast-section">
+                    <h2 class="forecast-title">📅 5-Day Forecast</h2>
+                    <div class="forecast-grid">
+                        <div th:each="day : ${forecast}" class="forecast-day">
+                            <div class="forecast-date" th:text="${#temporals.format(day.date, 'EEE, MMM d')}">Mon, Jan 1</div>
+                            <img class="forecast-icon" 
+                                 th:src="'https://openweathermap.org/img/wn/' + ${day.icon} + '@2x.png'"
+                                 th:alt="${day.description}"
+                                 alt="Weather icon">
+                            <div class="forecast-temp">
+                                <span th:text="${#numbers.formatDecimal(day.tempMax, 1, 0)}">28</span>°
+                            </div>
+                            <div class="forecast-temp-range">
+                                <span th:text="${#numbers.formatDecimal(day.tempMin, 1, 0)}">18</span>°
+                            </div>
+                            <div class="forecast-desc" th:text="${day.description}">Clear</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Temperature Trend Chart -->
+                    <div class="chart-section">
+                        <h3 class="chart-title">📈 Temperature Trend</h3>
+                        <div class="chart-container">
+                            <canvas id="temperatureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Add to Favorites Button -->
+                <form th:action="@{/favorites/add}" method="post" style="margin-top: 20px;" id="favoriteForm">
+                    <input type="hidden" name="city" th:value="${weather.city}" id="cityName">
+                    <button type="submit" class="favorite-button" id="favoriteBtn">⭐ Add to Favorites</button>
+                </form>
+            </div>
+            
+            <!-- Back Button -->
+            <a href="/" class="back-button">← Search Another City</a>
+        </div>
+    </div>
+    
+    <!-- Script to set dynamic background based on weather condition -->
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        // Dark Mode Functionality
+        (function() {
+            const darkModeToggle = document.getElementById('darkModeToggle');
+            const body = document.body;
+            const toggleIcon = darkModeToggle.querySelector('.toggle-icon');
+            const toggleText = darkModeToggle.querySelector('.toggle-text');
+            
+            // Check for saved dark mode preference
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            
+            // Apply saved preference on page load
+            if (isDarkMode) {
+                body.classList.add('dark-mode');
+                toggleIcon.textContent = '☀️';
+                if (toggleText) toggleText.textContent = 'Light Mode';
+            }
+            
+            // Toggle dark mode
+            darkModeToggle.addEventListener('click', function() {
+                body.classList.toggle('dark-mode');
+                const isDark = body.classList.contains('dark-mode');
+                
+                // Save preference to localStorage
+                localStorage.setItem('darkMode', isDark);
+                
+                // Update button
+                if (isDark) {
+                    toggleIcon.textContent = '☀️';
+                    if (toggleText) toggleText.textContent = 'Light Mode';
+                } else {
+                    toggleIcon.textContent = '🌙';
+                    if (toggleText) toggleText.textContent = 'Dark Mode';
+                }
+            });
+        })();
+        
+        var weatherDescription = /*[[${weather != null ? weather.description : ''}]]*/ '';
+        
+        if (weatherDescription) {
+            var condition = weatherDescription.toLowerCase();
+            var bodyClass = '';
+            
+            // Map weather descriptions to animated background classes
+            if (condition.includes('clear') || condition.includes('sunny')) {
+                bodyClass = 'weather-bg-clear';
+            } else if (condition.includes('cloud')) {
+                bodyClass = 'weather-bg-clouds';
+            } else if (condition.includes('rain') && !condition.includes('drizzle')) {
+                bodyClass = 'weather-bg-rain';
+            } else if (condition.includes('drizzle')) {
+                bodyClass = 'weather-bg-drizzle';
+            } else if (condition.includes('thunder') || condition.includes('storm')) {
+                bodyClass = 'weather-bg-thunderstorm';
+            } else if (condition.includes('snow') || condition.includes('sleet')) {
+                bodyClass = 'weather-bg-snow';
+            } else if (condition.includes('mist')) {
+                bodyClass = 'weather-bg-mist';
+            } else if (condition.includes('fog')) {
+                bodyClass = 'weather-bg-fog';
+            } else if (condition.includes('haze')) {
+                bodyClass = 'weather-bg-haze';
+            } else if (condition.includes('smoke')) {
+                bodyClass = 'weather-bg-smoke';
+            } else if (condition.includes('dust') || condition.includes('sand')) {
+                bodyClass = 'weather-bg-dust';
+            } else if (condition.includes('tornado')) {
+                bodyClass = 'weather-bg-tornado';
+            }
+            
+            if (bodyClass) {
+                document.body.className = bodyClass;
+            }
+        }
+        
+        // Rain Overlay Animation - Show dynamically when it's raining
+        (function() {
+            const rainOverlay = document.getElementById('rainOverlay');
+            if (!rainOverlay) {
+                console.error('Rain overlay element not found');
+                return;
+            }
+            
+            const weatherDesc = weatherDescription.toLowerCase();
+            console.log('Weather description:', weatherDesc);
+            
+            // Show rain overlay if weather contains 'rain' or 'drizzle'
+            if (weatherDesc.includes('rain') || weatherDesc.includes('drizzle')) {
+                console.log('Rain detected - showing rain overlay');
+                rainOverlay.classList.remove('hidden');
+                rainOverlay.style.display = 'block';
+                rainOverlay.style.visibility = 'visible';
+            } else {
+                console.log('No rain detected - hiding rain overlay');
+                rainOverlay.classList.add('hidden');
+                rainOverlay.style.display = 'none';
+            }
+        })();
+        
+        // Lightning Flash Animation - Show dynamically during thunderstorms
+        (function() {
+            const lightningOverlay = document.getElementById('lightningOverlay');
+            if (!lightningOverlay) {
+                console.error('Lightning overlay element not found');
+                return;
+            }
+            
+            const weatherDesc = weatherDescription.toLowerCase();
+            
+            // Show lightning overlay if weather contains 'thunderstorm' or 'thunder'
+            if (weatherDesc.includes('thunderstorm') || weatherDesc.includes('thunder')) {
+                console.log('Thunderstorm detected - activating lightning flash');
+                lightningOverlay.classList.remove('hidden');
+                lightningOverlay.classList.add('active');
+                lightningOverlay.style.display = 'block';
+                lightningOverlay.style.visibility = 'visible';
+            } else {
+                console.log('No thunderstorm detected - hiding lightning overlay');
+                lightningOverlay.classList.add('hidden');
+                lightningOverlay.classList.remove('active');
+                lightningOverlay.style.display = 'none';
+            }
+        })();
+        
+        // Check if city is already a favorite
+        var cityName = document.getElementById('cityName');
+        if (cityName) {
+            var city = cityName.value;
+            fetch('/api/favorites/check?city=' + encodeURIComponent(city))
+                .then(response => response.json())
+                .then(isFavorite => {
+                    var btn = document.getElementById('favoriteBtn');
+                    if (isFavorite) {
+                        btn.textContent = '✓ Already in Favorites';
+                        btn.classList.add('added');
+                        btn.disabled = false; // Still allow clicking to add again
+                    }
+                })
+                .catch(error => console.error('Error checking favorite status:', error));
+        }
+        
+        // Weather Alert System
+        var weatherData = {
+            temperature: /*[[${weather != null ? weather.temperature : 0}]]*/ 0,
+            humidity: /*[[${weather != null ? weather.humidity : 0}]]*/ 0,
+            description: /*[[${weather != null ? weather.description : ''}]]*/ ''
+        };
+        
+        function generateWeatherAlerts(weather) {
+            var alerts = [];
+            var temp = weather.temperature;
+            var humidity = weather.humidity;
+            var description = weather.description.toLowerCase();
+            
+            // Extreme Heat Warning (> 40°C)
+            if (temp > 40) {
+                alerts.push({
+                    icon: '🔥',
+                    title: 'EXTREME HEAT WARNING',
+                    message: 'Temperature is dangerously high at ' + temp.toFixed(1) + '°C. Stay hydrated and avoid outdoor activities.',
+                    class: 'alert-extreme-heat'
+                });
+            }
+            // Heat Warning (35-40°C)
+            else if (temp > 35) {
+                alerts.push({
+                    icon: '☀️',
+                    title: 'Heat Advisory',
+                    message: 'High temperature of ' + temp.toFixed(1) + '°C expected. Drink plenty of water and limit sun exposure.',
+                    class: 'alert-heat'
+                });
+            }
+            // Hot Day (30-35°C)
+            else if (temp > 30) {
+                alerts.push({
+                    icon: '🌡️',
+                    title: 'Hot Weather',
+                    message: 'It\'s quite warm at ' + temp.toFixed(1) + '°C. Stay cool and hydrated.',
+                    class: 'alert-info'
+                });
+            }
+            
+            // Extreme Cold Warning (< -10°C)
+            if (temp < -10) {
+                alerts.push({
+                    icon: '❄️',
+                    title: 'EXTREME COLD WARNING',
+                    message: 'Temperature is dangerously low at ' + temp.toFixed(1) + '°C. Dress warmly and limit outdoor exposure.',
+                    class: 'alert-extreme-cold'
+                });
+            }
+            // Cold Warning (-10 to 0°C)
+            else if (temp < 0) {
+                alerts.push({
+                    icon: '🥶',
+                    title: 'Freezing Temperature',
+                    message: 'Temperature is below freezing at ' + temp.toFixed(1) + '°C. Watch for ice and dress warmly.',
+                    class: 'alert-cold'
+                });
+            }
+            // Cold Day (0-10°C)
+            else if (temp < 10) {
+                alerts.push({
+                    icon: '🧊',
+                    title: 'Cold Weather',
+                    message: 'It\'s cold at ' + temp.toFixed(1) + '°C. Wear warm clothing.',
+                    class: 'alert-cold'
+                });
+            }
+            
+            // Thunderstorm Warning
+            if (description.includes('thunder') || description.includes('storm')) {
+                alerts.push({
+                    icon: '⛈️',
+                    title: 'THUNDERSTORM ALERT',
+                    message: 'Thunderstorms detected. Stay indoors and avoid open areas.',
+                    class: 'alert-storm'
+                });
+            }
+            
+            // Heavy Rain Warning
+            if (description.includes('heavy rain') || description.includes('torrential')) {
+                alerts.push({
+                    icon: '🌧️',
+                    title: 'HEAVY RAIN WARNING',
+                    message: 'Heavy rainfall expected. Watch for flooding and avoid unnecessary travel.',
+                    class: 'alert-heavy-rain'
+                });
+            }
+            // Rain Alert
+            else if (description.includes('rain') && !description.includes('drizzle')) {
+                alerts.push({
+                    icon: '🌧️',
+                    title: 'Rain Expected',
+                    message: 'Rainfall detected. Don\'t forget your umbrella!',
+                    class: 'alert-rain'
+                });
+            }
+            // Drizzle
+            else if (description.includes('drizzle')) {
+                alerts.push({
+                    icon: '🌦️',
+                    title: 'Light Rain',
+                    message: 'Light drizzle expected. You might want to carry an umbrella.',
+                    class: 'alert-rain'
+                });
+            }
+            
+            // Snow Warning
+            if (description.includes('snow')) {
+                alerts.push({
+                    icon: '🌨️',
+                    title: 'Snow Alert',
+                    message: 'Snowfall detected. Drive carefully and dress warmly.',
+                    class: 'alert-snow'
+                });
+            }
+            
+            // Fog Warning
+            if (description.includes('fog') || description.includes('mist')) {
+                alerts.push({
+                    icon: '🌫️',
+                    title: 'Reduced Visibility',
+                    message: 'Foggy conditions. Drive with caution and use low beam headlights.',
+                    class: 'alert-fog'
+                });
+            }
+            
+            // High Humidity Warning (> 80%)
+            if (humidity > 80) {
+                alerts.push({
+                    icon: '💧',
+                    title: 'High Humidity',
+                    message: 'Humidity is very high at ' + humidity.toFixed(0) + '%. It may feel uncomfortable.',
+                    class: 'alert-high-humidity'
+                });
+            }
+            
+            // Pleasant Weather (20-28°C, no adverse conditions)
+            if (temp >= 20 && temp <= 28 && !description.includes('rain') && 
+                !description.includes('storm') && !description.includes('snow') && 
+                humidity < 70) {
+                alerts.push({
+                    icon: '✨',
+                    title: 'Perfect Weather',
+                    message: 'Beautiful weather conditions! Great time to go outside.',
+                    class: 'alert-info'
+                });
+            }
+            
+            return alerts;
+        }
+        
+        // Display weather alerts
+        if (weatherData.temperature !== 0 || weatherData.description !== '') {
+            var alerts = generateWeatherAlerts(weatherData);
+            var alertsContainer = document.getElementById('weatherAlerts');
+            
+            if (alerts.length > 0 && alertsContainer) {
+                alerts.forEach(function(alert) {
+                    var alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert ' + alert.class;
+                    alertDiv.innerHTML = 
+                        '<div class="alert-icon">' + alert.icon + '</div>' +
+                        '<div class="alert-content">' +
+                            '<div class="alert-title">' + alert.title + '</div>' +
+                            '<div class="alert-message">' + alert.message + '</div>' +
+                        '</div>';
+                    alertsContainer.appendChild(alertDiv);
+                });
+            }
+        }
+        
+        // Temperature Trend Chart with Chart.js
+        var forecast = /*[[${forecast}]]*/ [];
+        
+        if (forecast && forecast.length > 0) {
+            // Extract data for the chart
+            var labels = [];
+            var maxTemps = [];
+            var minTemps = [];
+            var avgTemps = [];
+            
+            forecast.forEach(function(day) {
+                // Format date as "Mon, Oct 21"
+                var date = new Date(day.date);
+                var formattedDate = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                labels.push(formattedDate);
+                
+                maxTemps.push(day.tempMax);
+                minTemps.push(day.tempMin);
+                avgTemps.push((day.tempMax + day.tempMin) / 2);
+            });
+            
+            // Create the chart
+            var ctx = document.getElementById('temperatureChart');
+            if (ctx) {
+                var temperatureChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'High Temperature',
+                                data: maxTemps,
+                                borderColor: 'rgb(255, 99, 132)',
+                                backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 5,
+                                pointHoverRadius: 7,
+                                pointBackgroundColor: 'rgb(255, 99, 132)',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2
+                            },
+                            {
+                                label: 'Average Temperature',
+                                data: avgTemps,
+                                borderColor: 'rgb(102, 126, 234)',
+                                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 4,
+                                pointHoverRadius: 6,
+                                pointBackgroundColor: 'rgb(102, 126, 234)',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                                borderDash: [5, 5]
+                            },
+                            {
+                                label: 'Low Temperature',
+                                data: minTemps,
+                                borderColor: 'rgb(54, 162, 235)',
+                                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 5,
+                                pointHoverRadius: 7,
+                                pointBackgroundColor: 'rgb(54, 162, 235)',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 15,
+                                    font: {
+                                        size: 12,
+                                        weight: 'bold'
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleFont: {
+                                    size: 14,
+                                    weight: 'bold'
+                                },
+                                bodyFont: {
+                                    size: 13
+                                },
+                                padding: 12,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.parsed.y.toFixed(1) + '°C';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                ticks: {
+                                    callback: function(value) {
+                                        return value + '°C';
+                                    },
+                                    font: {
+                                        size: 11
+                                    }
+                                },
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.05)'
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11,
+                                        weight: 'bold'
+                                    }
+                                }
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Weather-based Mood Music Player 🎶
+        (function() {
+            const audioElement = document.getElementById('weatherAudio');
+            const musicPlayer = document.getElementById('musicPlayer');
+            const musicTitle = document.getElementById('musicTitle');
+            const musicDescription = document.getElementById('musicDescription');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const muteBtn = document.getElementById('muteBtn');
+            const volumeSlider = document.getElementById('volumeSlider');
+            
+            // Music mapping for different weather conditions
+            const weatherMusicMap = {
+                'clear': {
+                    file: 'sunny.mp3',
+                    title: '☀️ Sunny Day',
+                    description: 'Uplifting & Cheerful',
+                    emoji: '🎵'
+                },
+                'sunny': {
+                    file: 'sunny.mp3',
+                    title: '☀️ Sunny Day',
+                    description: 'Uplifting & Cheerful',
+                    emoji: '🎵'
+                },
+                'clouds': {
+                    file: 'cloudy.mp3',
+                    title: '☁️ Cloudy Sky',
+                    description: 'Calm & Peaceful',
+                    emoji: '🎶'
+                },
+                'rain': {
+                    file: 'rain.mp3',
+                    title: '🌧️ Rainy Day',
+                    description: 'Soothing Rain Sounds',
+                    emoji: '💧'
+                },
+                'drizzle': {
+                    file: 'rain.mp3',
+                    title: '🌦️ Light Rain',
+                    description: 'Gentle Rain Sounds',
+                    emoji: '💧'
+                },
+                'thunderstorm': {
+                    file: 'thunderstorm.mp3',
+                    title: '⛈️ Thunderstorm',
+                    description: 'Thunder & Rain',
+                    emoji: '⚡'
+                },
+                'snow': {
+                    file: 'snow.mp3',
+                    title: '❄️ Snowy Day',
+                    description: 'Peaceful Winter',
+                    emoji: '🎵'
+                },
+                'mist': {
+                    file: 'mist.mp3',
+                    title: '🌫️ Misty',
+                    description: 'Ambient & Mysterious',
+                    emoji: '🎶'
+                },
+                'fog': {
+                    file: 'fog.mp3',
+                    title: '🌫️ Foggy',
+                    description: 'Ambient & Mysterious',
+                    emoji: '🎶'
+                },
+                'windy': {
+                    file: 'windy.mp3',
+                    title: '💨 Windy',
+                    description: 'Wind Ambience',
+                    emoji: '🎵'
+                },
+                'default': {
+                    file: 'ambient.mp3',
+                    title: '🎵 Ambient',
+                    description: 'Relaxing Atmosphere',
+                    emoji: '🎶'
+                }
+            };
+            
+            let isPlaying = false;
+            let currentWeather = null;
+            
+            // Initialize volume
+            audioElement.volume = volumeSlider.value / 100;
+            
+            // Load saved volume preference
+            const savedVolume = localStorage.getItem('musicVolume');
+            if (savedVolume) {
+                volumeSlider.value = savedVolume;
+                audioElement.volume = savedVolume / 100;
+            }
+            
+            // Load saved mute state
+            const isMuted = localStorage.getItem('musicMuted') === 'true';
+            if (isMuted) {
+                audioElement.muted = true;
+                muteBtn.textContent = '🔇';
+            }
+            
+            // Get current weather description from Thymeleaf
+            const currentWeatherDesc = /*[[${weather != null ? weather.description : ''}]]*/ '';
+            
+            if (currentWeatherDesc) {
+                setTimeout(function() {
+                    playWeatherMusic(currentWeatherDesc);
+                }, 1000); // Delay to avoid autoplay restrictions
+            }
+            
+            /**
+             * Play music based on weather condition
+             * @param {string} weatherDescription - The weather description from API
+             */
+            function playWeatherMusic(weatherDescription) {
+                if (!weatherDescription) return;
+                
+                currentWeather = weatherDescription.toLowerCase();
+                
+                // Find matching weather condition
+                let musicData = weatherMusicMap['default'];
+                
+                for (let key in weatherMusicMap) {
+                    if (currentWeather.includes(key)) {
+                        musicData = weatherMusicMap[key];
+                        break;
+                    }
+                }
+                
+                // Update UI
+                musicTitle.textContent = musicData.title;
+                musicDescription.textContent = musicData.description;
+                document.querySelector('.music-icon').textContent = musicData.emoji;
+                
+                // Set audio source
+                const musicPath = '/music/' + musicData.file;
+                
+                // Only change source if it's different
+                if (audioElement.src !== window.location.origin + musicPath) {
+                    audioElement.src = musicPath;
+                }
+                
+                // Show music player
+                musicPlayer.classList.remove('hidden');
+                
+                // Try to play (may be blocked by browser autoplay policy)
+                playAudio();
+                
+                console.log('Playing weather music:', musicData.title);
+            }
+            
+            /**
+             * Play audio with error handling
+             */
+            function playAudio() {
+                const playPromise = audioElement.play();
+                
+                if (playPromise !== undefined) {
+                    playPromise
+                        .then(() => {
+                            isPlaying = true;
+                            playPauseBtn.textContent = '⏸️';
+                            console.log('Music playing successfully');
+                        })
+                        .catch(error => {
+                            // Autoplay was prevented
+                            console.log('Autoplay prevented:', error.message);
+                            isPlaying = false;
+                            playPauseBtn.textContent = '▶️';
+                            
+                            // Show message to user
+                            musicDescription.textContent = 'Click ▶️ to play';
+                        });
+                }
+            }
+            
+            /**
+             * Pause audio
+             */
+            function pauseAudio() {
+                audioElement.pause();
+                isPlaying = false;
+                playPauseBtn.textContent = '▶️';
+            }
+            
+            // Play/Pause button handler
+            playPauseBtn.addEventListener('click', function() {
+                if (isPlaying) {
+                    pauseAudio();
+                } else {
+                    playAudio();
+                }
+            });
+            
+            // Mute/Unmute button handler
+            muteBtn.addEventListener('click', function() {
+                audioElement.muted = !audioElement.muted;
+                
+                if (audioElement.muted) {
+                    muteBtn.textContent = '🔇';
+                    localStorage.setItem('musicMuted', 'true');
+                } else {
+                    muteBtn.textContent = '🔊';
+                    localStorage.setItem('musicMuted', 'false');
+                }
+            });
+            
+            // Volume slider handler
+            volumeSlider.addEventListener('input', function() {
+                const volume = this.value / 100;
+                audioElement.volume = volume;
+                
+                // Update mute button if volume is 0
+                if (volume === 0) {
+                    muteBtn.textContent = '🔇';
+                } else if (!audioElement.muted) {
+                    muteBtn.textContent = '🔊';
+                }
+                
+                // Save volume preference
+                localStorage.setItem('musicVolume', this.value);
+            });
+            
+            // Handle audio errors
+            audioElement.addEventListener('error', function(e) {
+                console.error('Audio error:', e);
+                
+                // Show helpful message about adding music files
+                musicTitle.textContent = '🎵 Music Not Available';
+                musicDescription.textContent = 'Add MP3 files to /static/music/ folder';
+                
+                // Keep player visible so user can see the message
+                isPlaying = false;
+                playPauseBtn.textContent = '▶️';
+                playPauseBtn.disabled = true;
+                playPauseBtn.style.opacity = '0.5';
+                playPauseBtn.style.cursor = 'not-allowed';
+                
+                console.warn('Music files not found. Please add MP3 files to src/main/resources/static/music/');
+                console.warn('See MUSIC_SETUP_INSTRUCTIONS.md or use generate-music-files.html for quick setup.');
+            });
+            
+            // Handle audio loaded successfully
+            audioElement.addEventListener('loadeddata', function() {
+                console.log('Audio loaded successfully');
+            });
+            
+            console.log('Weather-based mood music player initialized on results page');
+        })();
+        
+        // Weather Chatbot Functionality 🤖
+        (function() {
+            const chatbotToggle = document.getElementById('chatbotToggle');
+            const chatbotWindow = document.getElementById('chatbotWindow');
+            const chatbotClose = document.getElementById('chatbotClose');
+            const chatbotInput = document.getElementById('chatbotInput');
+            const chatbotSend = document.getElementById('chatbotSend');
+            const chatbotMessages = document.getElementById('chatbotMessages');
+            
+            // Get current city from Thymeleaf
+            const currentCity = /*[[${weather != null ? weather.city : ''}]]*/ '';
+            
+            let isOpen = false;
+            
+            // Toggle chatbot window
+            chatbotToggle.addEventListener('click', function() {
+                isOpen = !isOpen;
+                if (isOpen) {
+                    chatbotWindow.classList.add('open');
+                    chatbotToggle.classList.add('active');
+                    chatbotInput.focus();
+                } else {
+                    chatbotWindow.classList.remove('open');
+                    chatbotToggle.classList.remove('active');
+                }
+            });
+            
+            // Close chatbot
+            chatbotClose.addEventListener('click', function() {
+                chatbotWindow.classList.remove('open');
+                chatbotToggle.classList.remove('active');
+                isOpen = false;
+            });
+            
+            // Send message on button click
+            chatbotSend.addEventListener('click', function() {
+                sendMessage();
+            });
+            
+            // Send message on Enter key
+            chatbotInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+            
+            /**
+             * Send user message to chatbot
+             */
+            function sendMessage() {
+                const question = chatbotInput.value.trim();
+                
+                if (!question) return;
+                
+                // Add user message to chat
+                addMessage(question, 'user');
+                
+                // Clear input
+                chatbotInput.value = '';
+                
+                // Show typing indicator
+                showTypingIndicator();
+                
+                // Send to backend API
+                fetch('/api/chatbot', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'question=' + encodeURIComponent(question) + '&city=' + encodeURIComponent(currentCity)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Remove typing indicator
+                    removeTypingIndicator();
+                    
+                    // Add bot response
+                    if (data.answer) {
+                        addMessage(data.answer, 'bot');
+                    } else {
+                        addMessage('Sorry, I had trouble understanding that. Can you rephrase? 😊', 'bot');
+                    }
+                })
+                .catch(error => {
+                    console.error('Chatbot error:', error);
+                    removeTypingIndicator();
+                    addMessage('Oops! Something went wrong. Please try again! 😊', 'bot');
+                });
+            }
+            
+            /**
+             * Add message to chat window
+             */
+            function addMessage(text, sender) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = 'chatbot-message ' + sender;
+                
+                // Convert line breaks to HTML
+                messageDiv.innerHTML = text.replace(/\n/g, '<br>');
+                
+                chatbotMessages.appendChild(messageDiv);
+                
+                // Scroll to bottom
+                chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+            }
+            
+            /**
+             * Show typing indicator
+             */
+            function showTypingIndicator() {
+                const typingDiv = document.createElement('div');
+                typingDiv.className = 'chatbot-message typing';
+                typingDiv.id = 'typingIndicator';
+                typingDiv.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+                
+                chatbotMessages.appendChild(typingDiv);
+                chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+            }
+            
+            /**
+             * Remove typing indicator
+             */
+            function removeTypingIndicator() {
+                const typingIndicator = document.getElementById('typingIndicator');
+                if (typingIndicator) {
+                    typingIndicator.remove();
+                }
+            }
+            
+            /**
+             * Handle suggestion chip clicks
+             */
+            window.askSuggestion = function(question) {
+                chatbotInput.value = question;
+                sendMessage();
+            };
+            
+            console.log('Weather chatbot initialized successfully');
+        })();
+        /*]]>*/
+    </script>
+</body>
+</html>
